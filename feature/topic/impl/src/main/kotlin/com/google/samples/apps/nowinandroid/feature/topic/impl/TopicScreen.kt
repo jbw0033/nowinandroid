@@ -79,8 +79,8 @@ fun TopicScreen(
     modifier: Modifier = Modifier,
     viewModel: TopicViewModel = hiltViewModel(),
 ) {
-    val topicUiState: TopicUiState by viewModel.topicUiState.collectAsStateWithLifecycle()
-    val newsUiState: NewsUiState by viewModel.newsUiState.collectAsStateWithLifecycle()
+    val topicUiState: TopicUiState by viewModel.topicUiState
+    val newsUiState: NewsUiState by viewModel.newsUiState
 
     TrackScreenViewEvent(screenName = "Topic: ${viewModel.topicId}")
     TopicScreen(

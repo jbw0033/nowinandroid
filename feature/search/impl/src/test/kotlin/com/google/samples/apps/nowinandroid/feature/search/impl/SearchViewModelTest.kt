@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Rule
@@ -52,54 +53,59 @@ class SearchViewModelTest {
     @get:Rule
     val dispatcherRule = MainDispatcherRule()
 
-    private val userDataRepository = TestUserDataRepository()
-    private val searchContentsRepository = TestSearchContentsRepository()
-    private val getSearchContentsUseCase = GetSearchContentsUseCase(
-        searchContentsRepository = searchContentsRepository,
-        userDataRepository = userDataRepository,
-    )
-    private val recentSearchRepository = TestRecentSearchRepository()
-    private val getRecentQueryUseCase = GetRecentSearchQueriesUseCase(recentSearchRepository)
-
-    private lateinit var viewModel: SearchViewModel
+    private lateinit var userDataRepository: TestUserDataRepository
+    private lateinit var searchContentsRepository: TestSearchContentsRepository
+    private lateinit var getSearchContentsUseCase: GetSearchContentsUseCase
+    private lateinit var recentSearchRepository: TestRecentSearchRepository
+    private lateinit var getRecentQueryUseCase: GetRecentSearchQueriesUseCase
 
     @Before
     fun setup() {
-        viewModel = SearchViewModel(
+        userDataRepository = TestUserDataRepository()
+        searchContentsRepository = TestSearchContentsRepository()
+        getSearchContentsUseCase = GetSearchContentsUseCase(
+            searchContentsRepository = searchContentsRepository,
+            userDataRepository = userDataRepository,
+        )
+        recentSearchRepository = TestRecentSearchRepository()
+        getRecentQueryUseCase = GetRecentSearchQueriesUseCase(recentSearchRepository)
+        userDataRepository.setUserData(emptyUserData)
+    }
+
+    private fun createViewModel(savedStateHandle: SavedStateHandle = SavedStateHandle()): SearchViewModel =
+        SearchViewModel(
             getSearchContentsUseCase = getSearchContentsUseCase,
             recentSearchQueriesUseCase = getRecentQueryUseCase,
             searchContentsRepository = searchContentsRepository,
-            savedStateHandle = SavedStateHandle(),
+            savedStateHandle = savedStateHandle,
             recentSearchRepository = recentSearchRepository,
             userDataRepository = userDataRepository,
             analyticsHelper = NoOpAnalyticsHelper(),
         )
-        userDataRepository.setUserData(emptyUserData)
-    }
 
     @Test
     fun stateIsInitiallyLoading() = runTest {
-        assertEquals(Loading, viewModel.searchResultUiState.value)
+        val viewModel = createViewModel()
+        assertEquals(SearchNotReady, viewModel.searchResultUiState.value)
     }
 
     @Test
     fun stateIsEmptyQuery_withEmptySearchQuery() = runTest {
         searchContentsRepository.addNewsResources(newsResourcesTestData)
         searchContentsRepository.addTopics(topicsTestData)
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.searchResultUiState.collect() }
-
+        val viewModel = createViewModel()
         viewModel.onSearchQueryChanged("")
+        advanceUntilIdle()
 
         assertEquals(EmptyQuery, viewModel.searchResultUiState.value)
     }
 
     @Test
     fun emptyResultIsReturned_withNotMatchingQuery() = runTest {
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.searchResultUiState.collect() }
-
-        viewModel.onSearchQueryChanged("XXX")
         searchContentsRepository.addNewsResources(newsResourcesTestData)
         searchContentsRepository.addTopics(topicsTestData)
+        val viewModel = createViewModel(SavedStateHandle(mapOf("searchQuery" to "XXX")))
+        advanceUntilIdle()
 
         val result = viewModel.searchResultUiState.value
         assertIs<SearchResultUiState.Success>(result)
@@ -107,8 +113,9 @@ class SearchViewModelTest {
 
     @Test
     fun recentSearches_verifyUiStateIsSuccess() = runTest {
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.recentSearchQueriesUiState.collect() }
+        val viewModel = createViewModel()
         viewModel.onSearchTriggered("kotlin")
+        advanceUntilIdle()
 
         val result = viewModel.recentSearchQueriesUiState.value
         assertIs<Success>(result)
@@ -116,15 +123,16 @@ class SearchViewModelTest {
 
     @Test
     fun searchNotReady_withNoFtsTableEntity() = runTest {
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.searchResultUiState.collect() }
-
+        val viewModel = createViewModel()
         viewModel.onSearchQueryChanged("")
+        advanceUntilIdle()
 
         assertEquals(SearchNotReady, viewModel.searchResultUiState.value)
     }
 
     @Test
     fun emptySearchText_isNotAddedToRecentSearches() = runTest {
+        val viewModel = createViewModel()
         viewModel.onSearchTriggered("")
 
         val recentSearchQueriesStream = getRecentQueryUseCase()
@@ -138,30 +146,27 @@ class SearchViewModelTest {
     fun searchTextWithThreeSpaces_isEmptyQuery() = runTest {
         searchContentsRepository.addNewsResources(newsResourcesTestData)
         searchContentsRepository.addTopics(topicsTestData)
-        val collectJob = launch(UnconfinedTestDispatcher()) { viewModel.searchResultUiState.collect() }
-
+        val viewModel = createViewModel()
         viewModel.onSearchQueryChanged("   ")
+        advanceUntilIdle()
 
         assertIs<EmptyQuery>(viewModel.searchResultUiState.value)
-
-        collectJob.cancel()
     }
 
     @Test
     fun searchTextWithThreeSpacesAndOneLetter_isEmptyQuery() = runTest {
         searchContentsRepository.addNewsResources(newsResourcesTestData)
         searchContentsRepository.addTopics(topicsTestData)
-        val collectJob = launch(UnconfinedTestDispatcher()) { viewModel.searchResultUiState.collect() }
-
+        val viewModel = createViewModel()
         viewModel.onSearchQueryChanged("   a")
+        advanceUntilIdle()
 
         assertIs<EmptyQuery>(viewModel.searchResultUiState.value)
-
-        collectJob.cancel()
     }
 
     @Test
     fun whenToggleNewsResourceSavedIsCalled_bookmarkStateIsUpdated() = runTest {
+        val viewModel = createViewModel()
         val newsResourceId = "123"
         viewModel.setNewsResourceBookmarked(newsResourceId, true)
 

@@ -25,6 +25,7 @@ android {
 
 dependencies {
     api(libs.androidx.metrics)
+    api(libs.androidx.transform)
     api(projects.core.analytics)
     api(projects.core.designsystem)
     api(projects.core.model)

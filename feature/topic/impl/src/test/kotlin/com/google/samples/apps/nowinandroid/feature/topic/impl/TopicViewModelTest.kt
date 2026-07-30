@@ -71,8 +71,6 @@ class TopicViewModelTest {
 
     @Test
     fun uiStateTopic_whenSuccess_matchesTopicFromRepository() = runTest {
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.topicUiState.collect() }
-
         topicsRepository.sendTopics(testInputTopics.map(FollowableTopic::topic))
         userDataRepository.setFollowedTopicIds(setOf(testInputTopics[1].topic.id))
         val item = viewModel.topicUiState.value
@@ -97,8 +95,6 @@ class TopicViewModelTest {
 
     @Test
     fun uiStateTopic_whenFollowedIdsSuccessAndTopicLoading_thenShowLoading() = runTest {
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.topicUiState.collect() }
-
         userDataRepository.setFollowedTopicIds(setOf(testInputTopics[1].topic.id))
         assertEquals(TopicUiState.Loading, viewModel.topicUiState.value)
     }
@@ -106,8 +102,6 @@ class TopicViewModelTest {
     @Test
     fun uiStateTopic_whenFollowedIdsSuccessAndTopicSuccess_thenTopicSuccessAndNewsLoading() =
         runTest {
-            backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.topicUiState.collect() }
-
             topicsRepository.sendTopics(testInputTopics.map { it.topic })
             userDataRepository.setFollowedTopicIds(setOf(testInputTopics[1].topic.id))
             val topicUiState = viewModel.topicUiState.value
@@ -120,13 +114,6 @@ class TopicViewModelTest {
     @Test
     fun uiStateTopic_whenFollowedIdsSuccessAndTopicSuccessAndNewsIsSuccess_thenAllSuccess() =
         runTest {
-            backgroundScope.launch(UnconfinedTestDispatcher()) {
-                combine(
-                    viewModel.topicUiState,
-                    viewModel.newsUiState,
-                    ::Pair,
-                ).collect()
-            }
             topicsRepository.sendTopics(testInputTopics.map { it.topic })
             userDataRepository.setFollowedTopicIds(setOf(testInputTopics[1].topic.id))
             newsRepository.sendNewsResources(sampleNewsResources)
@@ -139,8 +126,6 @@ class TopicViewModelTest {
 
     @Test
     fun uiStateTopic_whenFollowingTopic_thenShowUpdatedTopic() = runTest {
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.topicUiState.collect() }
-
         topicsRepository.sendTopics(testInputTopics.map { it.topic })
         // Set which topic IDs are followed, not including 0.
         userDataRepository.setFollowedTopicIds(setOf(testInputTopics[1].topic.id))

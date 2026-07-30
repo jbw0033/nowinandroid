@@ -16,6 +16,9 @@
 
 package com.google.samples.apps.nowinandroid.feature.search.impl
 
+import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -28,14 +31,10 @@ import com.google.samples.apps.nowinandroid.core.data.repository.UserDataReposit
 import com.google.samples.apps.nowinandroid.core.domain.GetRecentSearchQueriesUseCase
 import com.google.samples.apps.nowinandroid.core.domain.GetSearchContentsUseCase
 import com.google.samples.apps.nowinandroid.core.model.data.UserSearchResult
+import androidx.appstate.transform.transform
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -52,43 +51,47 @@ class SearchViewModel @Inject constructor(
 
     val searchQuery = savedStateHandle.getStateFlow(key = SEARCH_QUERY, initialValue = "")
 
-    val searchResultUiState: StateFlow<SearchResultUiState> =
-        searchContentsRepository.getSearchContentsCount()
-            .flatMapLatest { totalCount ->
-                if (totalCount < SEARCH_MIN_FTS_ENTITY_COUNT) {
-                    flowOf(SearchResultUiState.SearchNotReady)
-                } else {
-                    searchQuery.flatMapLatest { query ->
-                        if (query.trim().length < SEARCH_QUERY_MIN_LENGTH) {
-                            flowOf(SearchResultUiState.EmptyQuery)
-                        } else {
-                            getSearchContentsUseCase(query)
-                                // Not using .asResult() here, because it emits Loading state every
-                                // time the user types a letter in the search box, which flickers the screen.
-                                .map<UserSearchResult, SearchResultUiState> { data ->
-                                    SearchResultUiState.Success(
-                                        topics = data.topics,
-                                        newsResources = data.newsResources,
-                                    )
-                                }
-                                .catch { emit(SearchResultUiState.LoadFailed) }
-                        }
-                    }
-                }
-            }.stateIn(
-                scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5_000),
-                initialValue = SearchResultUiState.Loading,
-            )
+    val searchResultUiState: State<SearchResultUiState> = transform(
+        defaultValue = SearchResultUiState.Loading as SearchResultUiState,
+        scope = viewModelScope,
+    ) {
+        val query = searchQuery.collectAsState().value
+        val countFlow = remember { searchContentsRepository.getSearchContentsCount() }
+        val totalCount = countFlow.collectAsState(initial = null).value
 
-    val recentSearchQueriesUiState: StateFlow<RecentSearchQueriesUiState> =
-        recentSearchQueriesUseCase()
-            .map(RecentSearchQueriesUiState::Success)
-            .stateIn(
-                scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5_000),
-                initialValue = RecentSearchQueriesUiState.Loading,
-            )
+        if (totalCount == null) {
+            SearchResultUiState.Loading
+        } else if (totalCount < SEARCH_MIN_FTS_ENTITY_COUNT) {
+            SearchResultUiState.SearchNotReady
+        } else if (query.trim().length < SEARCH_QUERY_MIN_LENGTH) {
+            SearchResultUiState.EmptyQuery
+        } else {
+            val searchFlow = remember(query) {
+                getSearchContentsUseCase(query)
+                    .map<UserSearchResult, SearchResultUiState> { data ->
+                        SearchResultUiState.Success(
+                            topics = data.topics,
+                            newsResources = data.newsResources,
+                        )
+                    }
+                    .catch { emit(SearchResultUiState.LoadFailed) }
+            }
+            searchFlow.collectAsState(initial = SearchResultUiState.Loading).value
+        }
+    }
+
+    val recentSearchQueriesUiState: State<RecentSearchQueriesUiState> = transform(
+        defaultValue = RecentSearchQueriesUiState.Loading as RecentSearchQueriesUiState,
+        scope = viewModelScope,
+    ) {
+        val queriesFlow = remember { recentSearchQueriesUseCase() }
+        val queries = queriesFlow.collectAsState(initial = null).value
+        if (queries == null) {
+            RecentSearchQueriesUiState.Loading
+        } else {
+            RecentSearchQueriesUiState.Success(queries)
+        }
+    }
 
     fun onSearchQueryChanged(query: String) {
         savedStateHandle[SEARCH_QUERY] = query

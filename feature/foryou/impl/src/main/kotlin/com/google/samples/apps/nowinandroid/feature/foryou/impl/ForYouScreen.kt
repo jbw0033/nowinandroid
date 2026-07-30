@@ -111,10 +111,10 @@ fun ForYouScreen(
     modifier: Modifier = Modifier,
     viewModel: ForYouViewModel = hiltViewModel(),
 ) {
-    val onboardingUiState by viewModel.onboardingUiState.collectAsStateWithLifecycle()
-    val feedState by viewModel.feedState.collectAsStateWithLifecycle()
-    val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
-    val deepLinkedUserNewsResource by viewModel.deepLinkedNewsResource.collectAsStateWithLifecycle()
+    val onboardingUiState by viewModel.onboardingUiState
+    val feedState by viewModel.feedState
+    val isSyncing by viewModel.isSyncing
+    val deepLinkedUserNewsResource by viewModel.deepLinkedNewsResource
 
     ForYouScreen(
         isSyncing = isSyncing,

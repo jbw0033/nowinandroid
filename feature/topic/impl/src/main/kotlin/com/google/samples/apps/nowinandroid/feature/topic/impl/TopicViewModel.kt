@@ -16,10 +16,11 @@
 
 package com.google.samples.apps.nowinandroid.feature.topic.impl
 
+import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.samples.apps.nowinandroid.core.common.result.Result
-import com.google.samples.apps.nowinandroid.core.common.result.asResult
 import com.google.samples.apps.nowinandroid.core.data.repository.NewsResourceQuery
 import com.google.samples.apps.nowinandroid.core.data.repository.TopicsRepository
 import com.google.samples.apps.nowinandroid.core.data.repository.UserDataRepository
@@ -27,16 +28,11 @@ import com.google.samples.apps.nowinandroid.core.data.repository.UserNewsResourc
 import com.google.samples.apps.nowinandroid.core.model.data.FollowableTopic
 import com.google.samples.apps.nowinandroid.core.model.data.Topic
 import com.google.samples.apps.nowinandroid.core.model.data.UserNewsResource
+import androidx.appstate.transform.transform
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @HiltViewModel(assistedFactory = TopicViewModel.Factory::class)
@@ -46,27 +42,43 @@ class TopicViewModel @AssistedInject constructor(
     userNewsResourceRepository: UserNewsResourceRepository,
     @Assisted val topicId: String,
 ) : ViewModel() {
-    val topicUiState: StateFlow<TopicUiState> = topicUiState(
-        topicId = topicId,
-        userDataRepository = userDataRepository,
-        topicsRepository = topicsRepository,
-    )
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = TopicUiState.Loading,
-        )
 
-    val newsUiState: StateFlow<NewsUiState> = newsUiState(
-        topicId = topicId,
-        userDataRepository = userDataRepository,
-        userNewsResourceRepository = userNewsResourceRepository,
-    )
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = NewsUiState.Loading,
-        )
+    val topicUiState: State<TopicUiState> = transform(
+        defaultValue = TopicUiState.Loading as TopicUiState,
+        scope = viewModelScope,
+    ) {
+        val userDataFlow = remember { userDataRepository.userData }
+        val topicFlow = remember(topicId) { topicsRepository.getTopic(id = topicId) }
+        val followedTopics = userDataFlow.collectAsState(initial = null).value?.followedTopics
+        val topic = topicFlow.collectAsState(initial = null).value
+        if (followedTopics == null || topic == null) {
+            TopicUiState.Loading
+        } else {
+            TopicUiState.Success(
+                followableTopic = FollowableTopic(
+                    topic = topic,
+                    isFollowed = topicId in followedTopics,
+                ),
+            )
+        }
+    }
+
+    val newsUiState: State<NewsUiState> = transform(
+        defaultValue = NewsUiState.Loading as NewsUiState,
+        scope = viewModelScope,
+    ) {
+        val newsFlow = remember(topicId) {
+            userNewsResourceRepository.observeAll(
+                NewsResourceQuery(filterTopicIds = setOf(topicId)),
+            )
+        }
+        val news = newsFlow.collectAsState(initial = null).value
+        if (news == null) {
+            NewsUiState.Loading
+        } else {
+            NewsUiState.Success(news)
+        }
+    }
 
     fun followTopicToggle(followed: Boolean) {
         viewModelScope.launch {
@@ -94,69 +106,7 @@ class TopicViewModel @AssistedInject constructor(
     }
 }
 
-private fun topicUiState(
-    topicId: String,
-    userDataRepository: UserDataRepository,
-    topicsRepository: TopicsRepository,
-): Flow<TopicUiState> {
-    // Observe the followed topics, as they could change over time.
-    val followedTopicIds: Flow<Set<String>> =
-        userDataRepository.userData
-            .map { it.followedTopics }
 
-    // Observe topic information
-    val topicStream: Flow<Topic> = topicsRepository.getTopic(
-        id = topicId,
-    )
-
-    return combine(
-        followedTopicIds,
-        topicStream,
-        ::Pair,
-    )
-        .asResult()
-        .map { followedTopicToTopicResult ->
-            when (followedTopicToTopicResult) {
-                is Result.Success -> {
-                    val (followedTopics, topic) = followedTopicToTopicResult.data
-                    TopicUiState.Success(
-                        followableTopic = FollowableTopic(
-                            topic = topic,
-                            isFollowed = topicId in followedTopics,
-                        ),
-                    )
-                }
-
-                is Result.Loading -> TopicUiState.Loading
-                is Result.Error -> TopicUiState.Error
-            }
-        }
-}
-
-private fun newsUiState(
-    topicId: String,
-    userNewsResourceRepository: UserNewsResourceRepository,
-    userDataRepository: UserDataRepository,
-): Flow<NewsUiState> {
-    // Observe news
-    val newsStream: Flow<List<UserNewsResource>> = userNewsResourceRepository.observeAll(
-        NewsResourceQuery(filterTopicIds = setOf(element = topicId)),
-    )
-
-    // Observe bookmarks
-    val bookmark: Flow<Set<String>> = userDataRepository.userData
-        .map { it.bookmarkedNewsResources }
-
-    return combine(newsStream, bookmark, ::Pair)
-        .asResult()
-        .map { newsToBookmarksResult ->
-            when (newsToBookmarksResult) {
-                is Result.Success -> NewsUiState.Success(newsToBookmarksResult.data.first)
-                is Result.Loading -> NewsUiState.Loading
-                is Result.Error -> NewsUiState.Error
-            }
-        }
-}
 
 sealed interface TopicUiState {
     data class Success(val followableTopic: FollowableTopic) : TopicUiState

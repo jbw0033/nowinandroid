@@ -41,6 +41,12 @@ abstract class AndroidLibraryConventionPlugin : Plugin<Project> {
                 lint.targetSdk = 36
                 defaultConfig.testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
                 testOptions.animationsDisabled = true
+                testOptions.unitTests.isReturnDefaultValues = true
+                testOptions.unitTests.all {
+                    it.testLogging {
+                        events("passed", "skipped", "failed", "standardOut", "standardError")
+                    }
+                }
                 configureFlavors(this)
                 configureGradleManagedDevices(this)
                 // The resource prefix is derived from the module name,

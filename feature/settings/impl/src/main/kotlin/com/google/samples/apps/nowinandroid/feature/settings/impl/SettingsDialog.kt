@@ -75,7 +75,7 @@ fun SettingsDialog(
     onDismiss: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
-    val settingsUiState by viewModel.settingsUiState.collectAsStateWithLifecycle()
+    val settingsUiState by viewModel.settingsUiState
     SettingsDialog(
         onDismiss = onDismiss,
         settingsUiState = settingsUiState,

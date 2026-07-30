@@ -16,42 +16,44 @@
 
 package com.google.samples.apps.nowinandroid.feature.settings.impl
 
+import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.samples.apps.nowinandroid.core.data.repository.UserDataRepository
 import com.google.samples.apps.nowinandroid.core.model.data.DarkThemeConfig
 import com.google.samples.apps.nowinandroid.core.model.data.ThemeBrand
+import androidx.appstate.transform.transform
 import com.google.samples.apps.nowinandroid.feature.settings.impl.SettingsUiState.Loading
 import com.google.samples.apps.nowinandroid.feature.settings.impl.SettingsUiState.Success
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.SharingStarted.Companion.WhileSubscribed
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-import kotlin.time.Duration.Companion.seconds
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val userDataRepository: UserDataRepository,
 ) : ViewModel() {
-    val settingsUiState: StateFlow<SettingsUiState> =
-        userDataRepository.userData
-            .map { userData ->
-                Success(
-                    settings = UserEditableSettings(
-                        brand = userData.themeBrand,
-                        useDynamicColor = userData.useDynamicColor,
-                        darkThemeConfig = userData.darkThemeConfig,
-                    ),
-                )
-            }
-            .stateIn(
-                scope = viewModelScope,
-                started = WhileSubscribed(5.seconds.inWholeMilliseconds),
-                initialValue = Loading,
+
+    val settingsUiState: State<SettingsUiState> = transform(
+        defaultValue = Loading as SettingsUiState,
+        scope = viewModelScope,
+    ) {
+        val flow = remember { userDataRepository.userData }
+        val userData = flow.collectAsState(initial = null).value
+        if (userData == null) {
+            Loading
+        } else {
+            Success(
+                settings = UserEditableSettings(
+                    brand = userData.themeBrand,
+                    useDynamicColor = userData.useDynamicColor,
+                    darkThemeConfig = userData.darkThemeConfig,
+                ),
             )
+        }
+    }
 
     fun updateThemeBrand(themeBrand: ThemeBrand) {
         viewModelScope.launch {

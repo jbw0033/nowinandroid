@@ -16,6 +16,9 @@
 
 package com.google.samples.apps.nowinandroid.feature.foryou.impl
 
+import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -27,17 +30,11 @@ import com.google.samples.apps.nowinandroid.core.data.repository.UserDataReposit
 import com.google.samples.apps.nowinandroid.core.data.repository.UserNewsResourceRepository
 import com.google.samples.apps.nowinandroid.core.data.util.SyncManager
 import com.google.samples.apps.nowinandroid.core.domain.GetFollowableTopicsUseCase
+import com.google.samples.apps.nowinandroid.core.model.data.UserNewsResource
 import com.google.samples.apps.nowinandroid.core.notifications.DEEP_LINK_NEWS_RESOURCE_ID_KEY
 import com.google.samples.apps.nowinandroid.core.ui.NewsFeedUiState
+import androidx.appstate.transform.transform
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -51,63 +48,62 @@ class ForYouViewModel @Inject constructor(
     getFollowableTopics: GetFollowableTopicsUseCase,
 ) : ViewModel() {
 
-    private val shouldShowOnboarding: Flow<Boolean> =
-        userDataRepository.userData.map { !it.shouldHideOnboarding }
-
-    val deepLinkedNewsResource = savedStateHandle.getStateFlow<String?>(
-        key = DEEP_LINK_NEWS_RESOURCE_ID_KEY,
-        null,
-    )
-        .flatMapLatest { newsResourceId ->
-            if (newsResourceId == null) {
-                flowOf(emptyList())
-            } else {
+    val deepLinkedNewsResource: State<UserNewsResource?> = transform(
+        defaultValue = null,
+        scope = viewModelScope,
+    ) {
+        val newsResourceId = savedStateHandle.getStateFlow<String?>(
+            key = DEEP_LINK_NEWS_RESOURCE_ID_KEY,
+            null,
+        ).collectAsState(initial = null).value
+        if (newsResourceId == null) {
+            null
+        } else {
+            val flow = remember(newsResourceId) {
                 userNewsResourceRepository.observeAll(
-                    NewsResourceQuery(
-                        filterNewsIds = setOf(newsResourceId),
-                    ),
+                    NewsResourceQuery(filterNewsIds = setOf(newsResourceId)),
                 )
             }
+            val list = flow.collectAsState(initial = emptyList()).value
+            list.firstOrNull()
         }
-        .map { it.firstOrNull() }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = null,
-        )
+    }
 
-    val isSyncing = syncManager.isSyncing
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = false,
-        )
+    val isSyncing: State<Boolean> = transform(
+        defaultValue = false,
+        scope = viewModelScope,
+    ) {
+        val flow = remember { syncManager.isSyncing }
+        flow.collectAsState(initial = false).value
+    }
 
-    val feedState: StateFlow<NewsFeedUiState> =
-        userNewsResourceRepository.observeAllForFollowedTopics()
-            .map(NewsFeedUiState::Success)
-            .stateIn(
-                scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5_000),
-                initialValue = NewsFeedUiState.Loading,
-            )
+    val feedState: State<NewsFeedUiState> = transform(
+        defaultValue = NewsFeedUiState.Loading as NewsFeedUiState,
+        scope = viewModelScope,
+    ) {
+        val flow = remember { userNewsResourceRepository.observeAllForFollowedTopics() }
+        val news = flow.collectAsState(initial = null).value
+        if (news == null) NewsFeedUiState.Loading else NewsFeedUiState.Success(news)
+    }
 
-    val onboardingUiState: StateFlow<OnboardingUiState> =
-        combine(
-            shouldShowOnboarding,
-            getFollowableTopics(),
-        ) { shouldShowOnboarding, topics ->
-            if (shouldShowOnboarding) {
+    val onboardingUiState: State<OnboardingUiState> = transform(
+        defaultValue = OnboardingUiState.Loading as OnboardingUiState,
+        scope = viewModelScope,
+    ) {
+        val userDataFlow = remember { userDataRepository.userData }
+        val topicsFlow = remember { getFollowableTopics() }
+        val userData = userDataFlow.collectAsState(initial = null).value
+        val topics = topicsFlow.collectAsState(initial = null).value
+        if (userData == null || topics == null) {
+            OnboardingUiState.Loading
+        } else {
+            if (!userData.shouldHideOnboarding) {
                 OnboardingUiState.Shown(topics = topics)
             } else {
                 OnboardingUiState.NotShown
             }
         }
-            .stateIn(
-                scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5_000),
-                initialValue = OnboardingUiState.Loading,
-            )
+    }
 
     fun updateTopicSelection(topicId: String, isChecked: Boolean) {
         viewModelScope.launch {

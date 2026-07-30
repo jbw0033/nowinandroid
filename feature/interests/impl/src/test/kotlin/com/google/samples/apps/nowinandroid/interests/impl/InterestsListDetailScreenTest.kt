@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-@file:OptIn(ExperimentalMaterial3AdaptiveApi::class)
+@file:OptIn(ExperimentalMaterial3AdaptiveApi::class, androidx.compose.ui.test.ExperimentalTestApi::class)
 
 package com.google.samples.apps.nowinandroid.interests.impl
 
@@ -26,7 +26,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation3.runtime.entryProvider
@@ -92,6 +95,11 @@ class InterestsListDetailScreenTest {
         hiltRule.inject()
     }
 
+    private fun waitUntilIdle() {
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        composeTestRule.waitForIdle()
+    }
+
     @Test
     @Config(qualifiers = EXPANDED_WIDTH)
     fun expandedWidth_initialState_showsTwoPanesWithPlaceholder() {
@@ -101,6 +109,7 @@ class InterestsListDetailScreenTest {
                     TestNavDisplay()
                 }
             }
+            waitUntilIdle()
             onNodeWithTag(LIST_PANE_TEST_TAG).assertIsDisplayed()
             onNodeWithText(placeholderText).assertIsDisplayed()
         }
@@ -138,6 +147,7 @@ class InterestsListDetailScreenTest {
                     TestNavDisplay()
                 }
             }
+            waitUntilIdle()
 
             onNodeWithTag(LIST_PANE_TEST_TAG).assertIsDisplayed()
             onNodeWithText(placeholderText).assertIsNotDisplayed()
@@ -153,9 +163,10 @@ class InterestsListDetailScreenTest {
                     TestNavDisplay()
                 }
             }
+            waitUntilIdle()
             val firstTopic = getTopics().first()
             onNodeWithText(firstTopic.name).performClick()
-            waitForIdle()
+            waitUntilIdle()
 
             onNodeWithTag(LIST_PANE_TEST_TAG).assertIsDisplayed()
             onNodeWithText(placeholderText).assertIsNotDisplayed()
@@ -172,9 +183,11 @@ class InterestsListDetailScreenTest {
                     TestNavDisplay()
                 }
             }
+            waitUntilIdle()
 
             val firstTopic = getTopics().first()
             onNodeWithText(firstTopic.name).performClick()
+            waitUntilIdle()
 
             onNodeWithTag(LIST_PANE_TEST_TAG).assertIsNotDisplayed()
             onNodeWithText(placeholderText).assertIsNotDisplayed()
@@ -191,12 +204,14 @@ class InterestsListDetailScreenTest {
                     TestNavDisplay()
                 }
             }
+            waitUntilIdle()
 
             val firstTopic = getTopics().first()
             onNodeWithText(firstTopic.name).performClick()
 
-            waitForIdle()
+            waitUntilIdle()
             Espresso.pressBack()
+            waitUntilIdle()
 
             onNodeWithTag(LIST_PANE_TEST_TAG).assertIsDisplayed()
             onNodeWithText(placeholderText).assertIsNotDisplayed()

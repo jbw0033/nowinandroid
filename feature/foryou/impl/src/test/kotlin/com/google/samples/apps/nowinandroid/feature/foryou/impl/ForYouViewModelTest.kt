@@ -98,9 +98,6 @@ class ForYouViewModelTest {
 
     @Test
     fun stateIsLoadingWhenFollowedTopicsAreLoading() = runTest {
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.onboardingUiState.collect() }
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.feedState.collect() }
-
         topicsRepository.sendTopics(sampleTopics)
 
         assertEquals(
@@ -114,8 +111,6 @@ class ForYouViewModelTest {
     fun stateIsLoadingWhenAppIsSyncingWithNoInterests() = runTest {
         syncManager.setSyncing(true)
 
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.isSyncing.collect() }
-
         assertEquals(
             true,
             viewModel.isSyncing.value,
@@ -124,9 +119,6 @@ class ForYouViewModelTest {
 
     @Test
     fun onboardingStateIsLoadingWhenTopicsAreLoading() = runTest {
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.onboardingUiState.collect() }
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.feedState.collect() }
-
         userDataRepository.setFollowedTopicIds(emptySet())
 
         assertEquals(
@@ -138,9 +130,6 @@ class ForYouViewModelTest {
 
     @Test
     fun onboardingIsShownWhenNewsResourcesAreLoading() = runTest {
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.onboardingUiState.collect() }
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.feedState.collect() }
-
         topicsRepository.sendTopics(sampleTopics)
         userDataRepository.setFollowedTopicIds(emptySet())
 
@@ -194,9 +183,6 @@ class ForYouViewModelTest {
 
     @Test
     fun onboardingIsShownAfterLoadingEmptyFollowedTopics() = runTest {
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.onboardingUiState.collect() }
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.feedState.collect() }
-
         topicsRepository.sendTopics(sampleTopics)
         userDataRepository.setFollowedTopicIds(emptySet())
         newsRepository.sendNewsResources(sampleNewsResources)
@@ -251,9 +237,6 @@ class ForYouViewModelTest {
 
     @Test
     fun onboardingIsNotShownAfterUserDismissesOnboarding() = runTest {
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.onboardingUiState.collect() }
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.feedState.collect() }
-
         topicsRepository.sendTopics(sampleTopics)
 
         val followedTopicIds = setOf("0", "1")
@@ -283,9 +266,6 @@ class ForYouViewModelTest {
 
     @Test
     fun topicSelectionUpdatesAfterSelectingTopic() = runTest {
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.onboardingUiState.collect() }
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.feedState.collect() }
-
         topicsRepository.sendTopics(sampleTopics)
         userDataRepository.setFollowedTopicIds(emptySet())
         newsRepository.sendNewsResources(sampleNewsResources)
@@ -332,9 +312,6 @@ class ForYouViewModelTest {
 
     @Test
     fun topicSelectionUpdatesAfterUnselectingTopic() = runTest {
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.onboardingUiState.collect() }
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.feedState.collect() }
-
         topicsRepository.sendTopics(sampleTopics)
         userDataRepository.setFollowedTopicIds(emptySet())
         newsRepository.sendNewsResources(sampleNewsResources)
@@ -392,9 +369,6 @@ class ForYouViewModelTest {
 
     @Test
     fun newsResourceSelectionUpdatesAfterLoadingFollowedTopics() = runTest {
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.onboardingUiState.collect() }
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.feedState.collect() }
-
         val followedTopicIds = setOf("1")
         val userData = emptyUserData.copy(
             followedTopics = followedTopicIds,
@@ -432,8 +406,6 @@ class ForYouViewModelTest {
 
     @Test
     fun deepLinkedNewsResourceIsFetchedAndResetAfterViewing() = runTest {
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.deepLinkedNewsResource.collect() }
-
         newsRepository.sendNewsResources(sampleNewsResources)
         userDataRepository.setUserData(emptyUserData)
         savedStateHandle[DEEP_LINK_NEWS_RESOURCE_ID_KEY] = sampleNewsResources.first().id

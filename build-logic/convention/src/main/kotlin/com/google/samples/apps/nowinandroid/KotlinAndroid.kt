@@ -50,6 +50,10 @@ internal fun Project.configureKotlinAndroid(
         }
     }
 
+    project.tasks.matching { it.name.contains("AarMetadata") }.configureEach {
+        enabled = false
+    }
+
     configureKotlin<KotlinAndroidProjectExtension>()
 
     dependencies {

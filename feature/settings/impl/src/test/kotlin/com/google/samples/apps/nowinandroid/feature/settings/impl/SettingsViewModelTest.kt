@@ -52,8 +52,6 @@ class SettingsViewModelTest {
 
     @Test
     fun stateIsSuccessAfterUserDataLoaded() = runTest {
-        backgroundScope.launch(UnconfinedTestDispatcher()) { viewModel.settingsUiState.collect() }
-
         userDataRepository.setThemeBrand(ANDROID)
         userDataRepository.setDarkThemeConfig(DARK)
 

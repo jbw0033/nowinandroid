@@ -16,6 +16,9 @@
 
 package com.google.samples.apps.nowinandroid.feature.interests.impl
 
+import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -23,15 +26,12 @@ import com.google.samples.apps.nowinandroid.core.data.repository.UserDataReposit
 import com.google.samples.apps.nowinandroid.core.domain.GetFollowableTopicsUseCase
 import com.google.samples.apps.nowinandroid.core.domain.TopicSortField
 import com.google.samples.apps.nowinandroid.core.model.data.FollowableTopic
+import androidx.appstate.transform.transform
 import com.google.samples.apps.nowinandroid.feature.interests.api.navigation.InterestsNavKey
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @HiltViewModel(assistedFactory = InterestsViewModel.Factory::class)
@@ -48,20 +48,28 @@ class InterestsViewModel @AssistedInject constructor(
     // Key used to save and retrieve the currently selected topic id from saved state.
     private val selectedTopicIdKey = "selectedTopicIdKey"
 
-    private val selectedTopicId = savedStateHandle.getStateFlow(
-        key = selectedTopicIdKey,
-        initialValue = key.initialTopicId,
-    )
-
-    val uiState: StateFlow<InterestsUiState> = combine(
-        selectedTopicId,
-        getFollowableTopics(sortBy = TopicSortField.NAME),
-        InterestsUiState::Interests,
-    ).stateIn(
+    val uiState: State<InterestsUiState> = transform(
+        defaultValue = InterestsUiState.Loading as InterestsUiState,
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = InterestsUiState.Loading,
-    )
+    ) {
+        val selectedIdFlow = remember {
+            savedStateHandle.getStateFlow(
+                key = selectedTopicIdKey,
+                initialValue = key.initialTopicId,
+            )
+        }
+        val selectedId = selectedIdFlow.collectAsState().value
+        val topicsFlow = remember { getFollowableTopics(sortBy = TopicSortField.NAME) }
+        val topics = topicsFlow.collectAsState(initial = null).value
+        if (topics == null) {
+            InterestsUiState.Loading
+        } else {
+            InterestsUiState.Interests(
+                selectedTopicId = selectedId,
+                topics = topics,
+            )
+        }
+    }
 
     fun followTopic(followedTopicId: String, followed: Boolean) {
         viewModelScope.launch {

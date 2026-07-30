@@ -83,7 +83,7 @@ internal fun BookmarksScreen(
     modifier: Modifier = Modifier,
     viewModel: BookmarksViewModel = hiltViewModel(),
 ) {
-    val feedState by viewModel.feedUiState.collectAsStateWithLifecycle()
+    val feedState by viewModel.feedUiState
     BookmarksScreen(
         feedState = feedState,
         onShowSnackbar = onShowSnackbar,
